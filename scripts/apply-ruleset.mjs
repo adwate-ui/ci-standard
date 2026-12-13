@@ -1,8 +1,8 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // Branch rules for a repository's default branch, as one ruleset: a pull request to change it (no approvals, so
 // auto-merge still works), the required checks passing on the exact head, no force-push or deletion, linear history,
 // and nobody bypassing, admins included.
-//   node scripts/apply-ruleset.mjs <owner/repo> <check> [<check> ...]      e.g. adwate-ui/poker-settle ci reviewed
+//   node scripts/apply-ruleset.mjs <owner/repo> <check> [<check> ...]      e.g. adwate-ui/poker-settle "review / reviewed" "checks / ci"
 // Replaces the ruleset it made before (named "ci-standard"); leaves any other alone.
 import { spawnSync } from "node:child_process";
 const [repo, ...checks] = process.argv.slice(2);

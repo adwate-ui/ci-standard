@@ -1,4 +1,4 @@
-﻿# ci-standard
+# ci-standard
 
 Shared CI for every repository, in two tiers, and the branch rules that make it binding.
 
@@ -21,7 +21,7 @@ Shared CI for every repository, in two tiers, and the branch rules that make it 
 
 ## Adopting it in a repository
 1. Copy `templates/caller-lite.yml` (or `caller-product.yml`) to `.github/workflows/ci.yml`; set OWNER.
-2. `node scripts/apply-ruleset.mjs <owner/repo> reviewed ci` (product: add `e2e`).
+2. `node scripts/apply-ruleset.mjs <owner/repo> "review / reviewed" "checks / ci" "security / no secrets"` (product: add `"e2e / e2e"`). A called workflow's check is named `<caller job> / <job>`.
 3. Retire the repo's old workflows that the caller replaces.
 
 ## Before first use
