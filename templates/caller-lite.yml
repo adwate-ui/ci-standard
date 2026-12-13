@@ -1,4 +1,4 @@
-﻿# Lite tier: side projects. Copy to .github/workflows/ci.yml; replace OWNER with the account that holds ci-standard.
+# Lite tier: side projects. Copy to .github/workflows/ci.yml; calls adwate-ui/ci-standard.
 name: ci
 on:
   pull_request:
@@ -15,14 +15,14 @@ permissions:
 jobs:
   review:
     if: github.event_name == 'pull_request'
-    uses: OWNER/ci-standard/.github/workflows/review-gate.yml@main
+    uses: adwate-ui/ci-standard/.github/workflows/review-gate.yml@main
   checks:
     needs: [review]
     if: ${{ !cancelled() && (needs.review.result == 'success' || github.event_name == 'push') }}
-    uses: OWNER/ci-standard/.github/workflows/node-ci.yml@main
+    uses: adwate-ui/ci-standard/.github/workflows/node-ci.yml@main
     with:
       shards: 1
   security:
     needs: [review]
     if: ${{ !cancelled() && (needs.review.result == 'success' || github.event_name == 'push') }}
-    uses: OWNER/ci-standard/.github/workflows/security.yml@main
+    uses: adwate-ui/ci-standard/.github/workflows/security.yml@main
