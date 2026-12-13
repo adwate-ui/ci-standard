@@ -24,9 +24,11 @@ Shared CI for every repository, in two tiers, and the branch rules that make it 
 2. `node scripts/apply-ruleset.mjs <owner/repo> "review / reviewed" "checks / ci" "security / no secrets"` (product: add `"e2e / e2e"`). A called workflow's check is named `<caller job> / <job>`.
 3. Retire the repo's old workflows that the caller replaces.
 
-## Before first use
-- Pin the actions that carry a tag (`dependency-review-action@v4`, `codeql-action@v3`) and the gitleaks image to SHAs
-  and a digest: `npx pinact run` for the actions. A tag can be moved under you; a SHA cannot.
+## Pins
+- Every action is pinned to a full SHA and gitleaks to a version whose checksum is checked. Keep them current with
+  Renovate (`helpers:pinGitHubActionDigests`) or `npx pinact run`.
+
+## Access
 - The repository must be public to be called from both accounts (techadmin-maneman, adwate-ui): GitHub lets a
   private reusable workflow be called only by repositories of the same owner.
 - `gh` must be signed in (or switched, `gh auth switch`) to the account that owns the repo whose status it posts.

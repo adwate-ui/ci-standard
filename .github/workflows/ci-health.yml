@@ -1,0 +1,28 @@
+﻿# Weekly CI health (scripts/ci-health.mjs): durations, red rate, re-runs and flaky jobs, in the run's summary and in
+# one issue titled "CI health" that each week's report replaces.
+name: ci-health
+on:
+  workflow_call:
+    inputs:
+      days: { type: number, default: 7 }
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: adwate-ui/ci-standard, persist-credentials: false, path: ci-standard }
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          node ci-standard/scripts/ci-health.mjs "$REPO" --days ${{ inputs.days }} > report.md
+          n=$(gh issue list -R "$REPO" --search 'in:title "CI health"' --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue edit "$n" -R "$REPO" --body-file report.md; else gh issue create -R "$REPO" --title "CI health" --body-file report.md; fi
