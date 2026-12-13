@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 // CI health for one repository over the last N days, from GitHub's own records: how long CI takes (median and p90,
 // per workflow and per job), how often it is red, and which jobs are flaky (failed, then passed on the same commit
 // with nothing changed). Writes Markdown to stdout, and to the job summary when run in Actions.
@@ -43,13 +43,14 @@ for (const r of runs.filter((x) => x.status === "completed").slice(0, 150)) {
       if (!j.completed_at || j.conclusion === "skipped") continue;
       const key = `${r.name} / ${j.name.replace(/\s*\(\d+ of \d+\)$/, " (part)")}`;
       if (j.conclusion === "success") (jobs[key] ||= []).push(mins(j.started_at, j.completed_at));
-      const k2 = `${key}@${r.head_sha}`;
+      // Per job of the matrix: one part failing while another passes is not a flake.
+      const k2 = `${key}\u0000${j.name}\u0000${r.head_sha}`;
       (outcome[k2] ||= new Set()).add(j.conclusion);
     }
   }
 }
 const flaky = {};
-for (const [k, s] of Object.entries(outcome)) if (s.has("failure") && s.has("success")) { const job = k.split("@")[0]; flaky[job] = (flaky[job] || 0) + 1; }
+for (const [k, s] of Object.entries(outcome)) if (s.has("failure") && s.has("success")) { const job = k.split("\u0000")[0]; flaky[job] = (flaky[job] || 0) + 1; }
 out.push("| Job | Median min | p90 min | Flaky commits |", "|---|---|---|---|");
 for (const [k, d] of Object.entries(jobs).sort((a, b) => q(b[1], 0.5) - q(a[1], 0.5)).slice(0, 25)) out.push(`| ${k} | ${f(q(d, 0.5))} | ${f(q(d, 0.9))} | ${flaky[k] || 0} |`);
 out.push("");
