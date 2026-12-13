@@ -1,0 +1,78 @@
+﻿# Reusable Node CI: static checks, then unit tests split across runners. Callers: templates/caller-lite.yml.
+# Speed: npm cache, cancel superseded runs (caller's concurrency), tests related to the change only on a PR
+# (vitest --changed) with the whole suite on main, shards in parallel, every job time-boxed.
+name: node-ci
+on:
+  workflow_call:
+    inputs:
+      node-version-file: { type: string, default: .nvmrc }
+      lint: { type: string, default: "npm run lint --if-present" }
+      typecheck: { type: string, default: "npm run typecheck --if-present" }
+      test: { type: string, default: "npx vitest run" }
+      shards: { type: number, default: 1 }
+      affected-only-on-pr: { type: boolean, default: true }
+      build: { type: string, default: "npm run build --if-present" }
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: "${{ inputs.node-version-file }}", cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: ${{ inputs.lint }}
+      - run: ${{ inputs.typecheck }}
+      - run: ${{ inputs.build }}
+
+  plan:
+    name: test plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      shards: ${{ steps.p.outputs.shards }}
+    steps:
+      - id: p
+        run: node -e "const n=${{ inputs.shards }};console.log('shards='+JSON.stringify([...Array(n).keys()].map(i=>i+1)))" >> "$GITHUB_OUTPUT"
+
+  unit:
+    name: unit tests (${{ matrix.shard }} of ${{ inputs.shards }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version-file: "${{ inputs.node-version-file }}", cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Tests (related to the change on a PR, all of them on main)
+        env:
+          AFFECTED: ${{ inputs.affected-only-on-pr && github.event_name == 'pull_request' }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          args=""
+          if [ "${{ inputs.shards }}" -gt 1 ]; then args="--shard=${{ matrix.shard }}/${{ inputs.shards }}"; fi
+          if [ "$AFFECTED" = "true" ]; then args="$args --changed $BASE"; fi
+          ${{ inputs.test }} $args
+
+  # One required check for the branch rules, whatever the matrix: passes only when every job did.
+  ci:
+    name: ci
+    needs: [static, unit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: |
+          [ "${{ needs.static.result }}" = success ] && [ "${{ needs.unit.result }}" = success ] || { echo "static=${{ needs.static.result }} unit=${{ needs.unit.result }}"; exit 1; }

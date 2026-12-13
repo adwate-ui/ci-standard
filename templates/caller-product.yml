@@ -1,0 +1,36 @@
+﻿# Product tier: lite, plus sharded unit tests and browser tests. Maneman keeps its own ci.yml (deploy gates, money
+# paths, migrations on deployed code); it adopts the review gate and the branch rules from here, and these jobs as
+# its own are retired one by one.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
+  statuses: read
+  security-events: write
+  pull-requests: write
+jobs:
+  review:
+    if: github.event_name == 'pull_request'
+    uses: OWNER/ci-standard/.github/workflows/review-gate.yml@main
+  checks:
+    needs: [review]
+    if: ${{ !cancelled() && (needs.review.result == 'success' || github.event_name == 'push') }}
+    uses: OWNER/ci-standard/.github/workflows/node-ci.yml@main
+    with:
+      shards: 4
+  e2e:
+    needs: [review]
+    if: ${{ !cancelled() && (needs.review.result == 'success' || github.event_name == 'push') }}
+    uses: OWNER/ci-standard/.github/workflows/e2e.yml@main
+    with:
+      shards: 4
+  security:
+    needs: [review]
+    if: ${{ !cancelled() && (needs.review.result == 'success' || github.event_name == 'push') }}
+    uses: OWNER/ci-standard/.github/workflows/security.yml@main
